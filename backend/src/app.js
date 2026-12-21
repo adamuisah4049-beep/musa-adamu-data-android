@@ -9,10 +9,31 @@ const NETWORKS = Object.freeze([
   { code: '9mobile', name: '9mobile' }
 ]);
 
-export function createApp({ pool = null } = {}) {
+export function createApp({ pool = null, corsOrigins = [] } = {}) {
   const app = express();
+  const allowedOrigins = new Set(corsOrigins);
   app.disable('x-powered-by');
   app.use(helmet());
+
+  // Native Android requests commonly have no Origin header. Browser origins
+  // must be explicitly allow-listed; never reflect arbitrary Origin values.
+  app.use((req, res, next) => {
+    const origin = req.get('origin');
+    if (!origin) return next();
+    if (!allowedOrigins.has(origin)) {
+      return res.status(403).json({
+        error: { code: 'ORIGIN_NOT_ALLOWED', message: 'Ba a amince da wannan adireshin yanar gizo ba.' }
+      });
+    }
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
+    res.setHeader('Access-Control-Max-Age', '600');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    return next();
+  });
+
   app.use(express.json({ limit: '16kb', strict: true }));
 
   const apiLimiter = rateLimit({
