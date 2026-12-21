@@ -48,7 +48,7 @@ export function requireSession({ pool } = {}) {
         });
       }
 
-      req.auth = Object.freeze({ userId: result.rows[0].user_id });
+      req.auth = Object.freeze({ userId: result.rows[0].user_id, tokenHash });
       return next();
     } catch {
       return res.status(503).json({

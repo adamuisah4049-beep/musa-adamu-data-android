@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
+import { requireSession } from './auth/require-session.js';
 
 const NETWORKS = Object.freeze([
   { code: 'mtn', name: 'MTN' },
@@ -78,6 +79,24 @@ export function createApp({ pool = null, corsOrigins = [], trustProxy = false } 
       error: {
         code: 'CATALOG_NOT_CONFIGURED',
         message: 'Ana shirya haɗin mai samar da data. Ba a kunna saye na gaske ba.'
+      }
+    });
+  });
+
+  app.post('/api/v1/auth/logout', (req, res, next) => {
+    if (!pool) {
+      return res.status(503).json({ error: { code: 'AUTHENTICATION_UNAVAILABLE', message: 'Ba a samu damar fita daga account ba yanzu.' } });
+    }
+    return requireSession({ pool })(req, res, async (error) => {
+      if (error) return next(error);
+      try {
+        await pool.query(
+          'UPDATE sessions SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL',
+          [req.auth.tokenHash]
+        );
+        return res.status(200).json({ status: 'signed_out' });
+      } catch {
+        return res.status(503).json({ error: { code: 'AUTHENTICATION_UNAVAILABLE', message: 'Ba a samu damar fita daga account ba yanzu.' } });
       }
     });
   });
