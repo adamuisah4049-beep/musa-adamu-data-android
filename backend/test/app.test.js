@@ -139,3 +139,46 @@ test('allowed CORS preflight is answered without reaching an API route', async (
     assert.equal(response.headers.get('access-control-allow-origin'), 'https://musa.example');
   });
 });
+
+
+test('logout requires an authenticated session and revokes only its token hash', async (t) => {
+  const { createSessionToken } = await import('../src/auth/session-token.js');
+  const session = createSessionToken();
+  const calls = [];
+  const pool = {
+    async query(sql, values) {
+      calls.push({ sql, values });
+      if (sql.includes('SELECT s.user_id')) {
+        return { rowCount: 1, rows: [{ user_id: 'user-logout' }] };
+      }
+      if (sql.includes('UPDATE sessions SET revoked_at')) {
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error('Unexpected query');
+    }
+  };
+
+  await withServer(t, createApp({ pool }), async (base) => {
+    const missing = await fetch(`${base}/api/v1/auth/logout`, { method: 'POST' });
+    assert.equal(missing.status, 401);
+
+    const response = await fetch(`${base}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${session.token}` }
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'signed_out' });
+    assert.equal(calls.length, 2);
+    assert.match(calls[1].sql, /revoked_at = NOW\(\)/);
+    assert.deepEqual(calls[1].values, [session.tokenHash]);
+    assert.notEqual(calls[1].values[0], session.token);
+  });
+});
+
+test('logout fails closed when database is not configured', async (t) => {
+  await withServer(t, createApp(), async (base) => {
+    const response = await fetch(`${base}/api/v1/auth/logout`, { method: 'POST' });
+    assert.equal(response.status, 503);
+    assert.equal((await response.json()).error.code, 'AUTHENTICATION_UNAVAILABLE');
+  });
+});
