@@ -9,10 +9,12 @@ const NETWORKS = Object.freeze([
   { code: '9mobile', name: '9mobile' }
 ]);
 
-export function createApp({ pool = null, corsOrigins = [] } = {}) {
+export function createApp({ pool = null, corsOrigins = [], trustProxy = false } = {}) {
   const app = express();
   const allowedOrigins = new Set(corsOrigins);
   app.disable('x-powered-by');
+  // Only trust a deployment-configured proxy hop count. Never enable blanket trust.
+  app.set('trust proxy', trustProxy);
   app.use(helmet());
 
   // Native Android requests commonly have no Origin header. Browser origins
