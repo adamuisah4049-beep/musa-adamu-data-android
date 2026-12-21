@@ -13,6 +13,11 @@ async function withServer(t, app, run) {
   return run(`http://127.0.0.1:${address.port}`);
 }
 
+test('proxy trust is disabled by default and can be set explicitly', () => {
+  assert.equal(createApp().get('trust proxy'), false);
+  assert.equal(createApp({ trustProxy: 1 }).get('trust proxy'), 1);
+});
+
 test('liveness endpoint responds without database', async (t) => {
   await withServer(t, createApp(), async (base) => {
     const response = await fetch(`${base}/api/v1/health/live`);
