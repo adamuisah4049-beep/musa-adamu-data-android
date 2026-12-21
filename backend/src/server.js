@@ -6,6 +6,15 @@ const { Pool } = pg;
 const port = Number(process.env.PORT || 8080);
 const host = process.env.HOST || '0.0.0.0';
 const databaseUrl = process.env.DATABASE_URL;
+const trustProxySetting = (process.env.TRUST_PROXY || 'false').trim().toLowerCase();
+let trustProxy = false;
+if (trustProxySetting !== '' && trustProxySetting !== 'false') {
+  if (!/^[1-3]$/.test(trustProxySetting)) {
+    throw new Error('TRUST_PROXY must be false or a hop count from 1 to 3');
+  }
+  trustProxy = Number(trustProxySetting);
+}
+
 const corsOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
   .map((origin) => origin.trim())
@@ -29,7 +38,7 @@ if (databaseUrl) {
   });
 }
 
-const app = createApp({ pool, corsOrigins });
+const app = createApp({ pool, corsOrigins, trustProxy });
 const server = createServer(app);
 
 server.listen(port, host, () => {
