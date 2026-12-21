@@ -5,11 +5,17 @@ on:
   push:
     branches:
       - main
+      - fix/android-webview-assets-and-build
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Download project
         uses: actions/checkout@v4
@@ -45,40 +51,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/assets/www
           mkdir -p app/src/main/java/com/musa/adamu/data
           mkdir -p app/src/main/res/drawable-nodpi
 
-          find "$PROJECT_DIR" -maxdepth 1 -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.png' \) -exec cp {} app/src/main/assets/ \;
-
-          if [ ! -f app/src/main/assets/index.html ]; then
-            echo "ERROR: index.html was not copied into Android assets."
-            exit 1
+          if [ -f "$PROJECT_DIR/www/index.html" ]; then
+            cp -R "$PROJECT_DIR/www/." app/src/main/assets/www/
+          else
+            find "$PROJECT_DIR" -maxdepth 1 -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.png' \) -exec cp {} app/src/main/assets/www/ \;
           fi
 
+          test -f app/src/main/assets/www/index.html || { echo "ERROR: Web assets were not copied."; exit 1; }
+
           APP_ICON_LINE=""
-          if [ -f app/src/main/assets/icon-192.png ]; then
-            cp app/src/main/assets/icon-192.png app/src/main/res/drawable-nodpi/ic_launcher.png
+          if [ -f app/src/main/assets/www/icon-192.png ]; then
+            cp app/src/main/assets/www/icon-192.png app/src/main/res/drawable-nodpi/ic_launcher.png
             APP_ICON_LINE='android:icon="@drawable/ic_launcher"'
-            echo "Launcher icon configured from icon-192.png."
-          else
-            echo "WARNING: icon-192.png not found; Android default launcher icon will be used."
           fi
 
           cat > settings.gradle <<'EOF'
           pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
           }
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+              repositories { google(); mavenCentral() }
           }
           rootProject.name = "MUSA-ADAMU-DATA"
           include ':app'
@@ -93,14 +90,10 @@ jobs:
           echo "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8" > gradle.properties
 
           cat > app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
-
+          plugins { id 'com.android.application' }
           android {
               namespace 'com.musa.adamu.data'
               compileSdk 35
-
               defaultConfig {
                   applicationId 'com.musa.adamu.data'
                   minSdk 23
@@ -119,9 +112,7 @@ jobs:
                   android:label="MUSA ADAMU DATA"
                   $APP_ICON_LINE
                   android:usesCleartextTraffic="false">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+                  <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
@@ -136,44 +127,73 @@ jobs:
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.webkit.WebSettings;
           import android.graphics.Color;
 
           public class MainActivity extends Activity {
-              private WebView web;
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
+              private WebView webView;
+              @Override public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().setStatusBarColor(Color.rgb(7, 91, 52));
                   getWindow().setNavigationBarColor(Color.rgb(7, 91, 52));
-                  web = new WebView(this);
-                  WebSettings settings = web.getSettings();
+                  webView = new WebView(this);
+                  WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
                   settings.setAllowFileAccess(true);
-                  web.setWebViewClient(new WebViewClient());
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+                  settings.setAllowContentAccess(false);
+                  settings.setAllowFileAccessFromFileURLs(false);
+                  settings.setAllowUniversalAccessFromFileURLs(false);
+                  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                  settings.setJavaScriptCanOpenWindowsAutomatically(false);
+                  settings.setSupportMultipleWindows(false);
+                  webView.setBackgroundColor(Color.rgb(245, 250, 246));
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient());
+                  WebView.setWebContentsDebuggingEnabled(false);
+                  setContentView(webView);
+                  webView.loadUrl("file:///android_asset/www/index.html");
               }
-
-              @Override
-              public void onBackPressed() {
-                  if (web != null && web.canGoBack()) {
-                      web.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+              @Override public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) webView.goBack();
+                  else super.onBackPressed();
+              }
+              @Override protected void onDestroy() {
+                  if (webView != null) { webView.destroy(); webView = null; }
+                  super.onDestroy();
               }
           }
           EOF
 
-      - name: Build APK
-        run: gradle --no-daemon assembleDebug
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK with retry for Maven rate limits
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt of 3"
+            if gradle --no-daemon --refresh-dependencies assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "::error::Gradle build failed after three attempts."
+          exit 1
 
       - name: Save APK
         uses: actions/upload-artifact@v4
         with:
           name: MUSA-ADAMU-DATA-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
