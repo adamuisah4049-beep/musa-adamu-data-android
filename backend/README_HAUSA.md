@@ -31,6 +31,7 @@ Saita `CORS_ORIGIN` a matsayin jerin browser origins da aka amince da su, a raba
 - Kada a buɗe database ga intanet kai tsaye.
 - Kada a saka API key ko OTP secret a APK, source code ko GitHub.
 - Migration runner yana amfani da version table da PostgreSQL advisory lock domin guje wa sake aiwatar da migration ɗaya sau biyu.
-- Rate limiting na yanzu yana cikin memory na process guda; production mai instance da yawa zai buƙaci shared rate-limit store.
+- API gaba ɗaya yana da iyakar buƙatu 60 a minti ɗaya ga IP; OTP request yana da iyakar 5 a minti 15, OTP verify kuma 10 a minti 15. Waɗannan ƙuntatawa suna amfani da IP, ba lambar waya ba.
+- Rate limiting na yanzu yana cikin memory na process guda; production mai instance da yawa zai buƙaci shared rate-limit store (misali Redis) da gwajin yadda ake rarraba ƙuntatawa tsakanin instances.
 - Wannan backend bai karɓi kuɗi ko aika airtime/data ba. OTP da oda suna dawowa da HTTP 503 da gangan.
 - Kada a yi deployment ga jama'a kafin HTTPS, secrets manager, auth provider, provider adapter, monitoring, backups da legal/compliance review.
