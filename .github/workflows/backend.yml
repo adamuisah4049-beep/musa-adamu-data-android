@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - production-foundation
+      - backend-runtime-foundation
       - main
   workflow_dispatch:
 
@@ -32,3 +33,5 @@ jobs:
         run: npm run check
       - name: Unit and HTTP tests
         run: npm test
+      - name: Build backend Docker image
+        run: docker build -f Dockerfile -t musa-data-api:ci ..
