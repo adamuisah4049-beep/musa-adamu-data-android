@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -19,7 +19,7 @@ const migrationsDirectory = fileURLToPath(
 
 try {
   const filenames = (await readdir(migrationsDirectory))
-    .filter((name) => /^\\d+_[a-z0-9_]+\\.sql$/i.test(name))
+    .filter((name) => /^\d+_[a-z0-9_]+\.sql$/i.test(name))
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
   if (filenames.length === 0) {
@@ -29,7 +29,7 @@ try {
   const client = await pool.connect();
   try {
     for (const filename of filenames) {
-      const version = filename.replace(/\\.sql$/i, '');
+      const version = filename.replace(/\.sql$/i, '');
       const sql = await readFile(join(migrationsDirectory, filename), 'utf8');
 
       await client.query('BEGIN');
