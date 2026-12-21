@@ -5,7 +5,7 @@
 CREATE TABLE otp_challenges (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     phone_e164 VARCHAR(16) NOT NULL
-        CHECK (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+        CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
     code_digest BYTEA NOT NULL,
     purpose VARCHAR(20) NOT NULL DEFAULT 'sign_in'
         CHECK (purpose IN ('sign_in', 'account_recovery', 'phone_change')),
