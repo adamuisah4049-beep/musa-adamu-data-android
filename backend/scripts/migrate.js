@@ -17,9 +17,31 @@ try {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(sql);
+    // Serialize migration runners and record applied versions so redeploys
+    // do not attempt to recreate already-existing tables.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('musa_adamu_data_migrations'))");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version VARCHAR(120) PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
+    const version = '001_initial_schema';
+    const existing = await client.query(
+      'SELECT version FROM schema_migrations WHERE version = $1',
+      [version]
+    );
+    if (existing.rowCount > 0) {
+      console.log(`Migration ${version} already applied; skipping.`);
+    } else {
+      await client.query(sql);
+      await client.query(
+        'INSERT INTO schema_migrations (version) VALUES ($1)',
+        [version]
+      );
+      console.log(`Migration ${version} applied successfully.`);
+    }
     await client.query('COMMIT');
-    console.log('Migration 001 applied successfully.');
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
