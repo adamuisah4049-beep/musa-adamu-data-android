@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - backend-runtime-foundation
+      - backend-deployment-hardening
   pull_request:
     branches:
       - production-foundation
