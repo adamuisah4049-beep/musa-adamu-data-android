@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import express from 'express';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { createSessionToken, hashSessionToken } from '../src/auth/session-token.js';
 import { requireSession } from '../src/auth/require-session.js';
 
 async function withServer(t, middleware, run) {
-  const server = createServer((req, res) => {
-    middleware(req, res, () => {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ userId: req.auth.userId }));
-    });
+  const app = express();
+  app.get('/', middleware, (req, res) => {
+    res.json({ userId: req.auth.userId });
   });
+  const server = createServer(app);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
