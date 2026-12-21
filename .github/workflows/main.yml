@@ -63,6 +63,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Upload extracted source package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUSA-ADAMU-DATA-EXTRACTED-SOURCE
+          path: "$PROJECT_DIR/"
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Validate extracted web app
         shell: bash
         run: bash scripts/validate-project.sh "$PROJECT_DIR"
