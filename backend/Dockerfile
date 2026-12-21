@@ -1,9 +1,11 @@
 FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /srv/app
-COPY package*.json ./
+COPY backend/package*.json ./
 RUN npm install --omit=dev --no-audit --no-fund
-COPY src ./src
+COPY backend/src ./backend/src
+COPY backend/scripts ./backend/scripts
+COPY database/migrations ./database/migrations
 USER node
 EXPOSE 8080
-CMD ["node", "src/server.js"]
+CMD ["node", "backend/src/server.js"]
