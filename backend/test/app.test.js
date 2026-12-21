@@ -18,6 +18,8 @@ test('liveness endpoint responds without database', async (t) => {
     const response = await fetch(`${base}/api/v1/health/live`);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).status, 'ok');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('x-powered-by'), null);
   });
 });
 
@@ -25,6 +27,27 @@ test('readiness fails closed when database is not configured', async (t) => {
   await withServer(t, createApp(), async (base) => {
     const response = await fetch(`${base}/api/v1/health/ready`);
     assert.equal(response.status, 503);
+  });
+});
+
+test('readiness succeeds only after a database query succeeds', async (t) => {
+  const pool = { query: async (sql) => {
+    assert.equal(sql, 'SELECT 1');
+    return { rowCount: 1 };
+  } };
+  await withServer(t, createApp({ pool }), async (base) => {
+    const response = await fetch(`${base}/api/v1/health/ready`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { status: 'ready', database: 'connected' });
+  });
+});
+
+test('readiness hides database failure details and fails closed', async (t) => {
+  const pool = { query: async () => { throw new Error('private database detail'); } };
+  await withServer(t, createApp({ pool }), async (base) => {
+    const response = await fetch(`${base}/api/v1/health/ready`);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { status: 'not_ready', reason: 'database_unavailable' });
   });
 });
 
@@ -56,6 +79,28 @@ test('malformed JSON is rejected', async (t) => {
       body: '{not-json'
     });
     assert.equal(response.status, 400);
+  });
+});
+
+test('oversized JSON payloads are rejected with a stable response', async (t) => {
+  await withServer(t, createApp(), async (base) => {
+    const response = await fetch(`${base}/api/v1/orders`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data: 'x'.repeat(17 * 1024) })
+    });
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).error.code, 'PAYLOAD_TOO_LARGE');
+  });
+});
+
+test('unknown API routes return a stable JSON 404', async (t) => {
+  await withServer(t, createApp(), async (base) => {
+    const response = await fetch(`${base}/api/v1/does-not-exist`);
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      error: { code: 'NOT_FOUND', message: 'Ba a samu wannan hanyar API ba.' }
+    });
   });
 });
 
