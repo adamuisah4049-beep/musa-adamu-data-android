@@ -182,3 +182,32 @@ test('logout fails closed when database is not configured', async (t) => {
     assert.equal((await response.json()).error.code, 'AUTHENTICATION_UNAVAILABLE');
   });
 });
+
+
+test('OTP request endpoint has a dedicated five-attempt window limit', async (t) => {
+  await withServer(t, createApp(), async (base) => {
+    const statuses = [];
+    for (let i = 0; i < 6; i += 1) {
+      const response = await fetch(`${base}/api/v1/auth/otp/request`, { method: 'POST' });
+      statuses.push(response.status);
+    }
+    assert.deepEqual(statuses, [503, 503, 503, 503, 503, 429]);
+    const limited = await fetch(`${base}/api/v1/auth/otp/request`, { method: 'POST' });
+    assert.equal(limited.status, 429);
+    assert.equal((await limited.json()).error.code, 'OTP_REQUEST_RATE_LIMITED');
+  });
+});
+
+test('OTP verify endpoint has a dedicated ten-attempt window limit', async (t) => {
+  await withServer(t, createApp(), async (base) => {
+    const statuses = [];
+    for (let i = 0; i < 11; i += 1) {
+      const response = await fetch(`${base}/api/v1/auth/otp/verify`, { method: 'POST' });
+      statuses.push(response.status);
+    }
+    assert.deepEqual(statuses, [...Array(10).fill(503), 429]);
+    const limited = await fetch(`${base}/api/v1/auth/otp/verify`, { method: 'POST' });
+    assert.equal(limited.status, 429);
+    assert.equal((await limited.json()).error.code, 'OTP_VERIFY_RATE_LIMITED');
+  });
+});
