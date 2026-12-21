@@ -4,6 +4,8 @@
 - The Android APK workflow on `main` completed successfully on 2026-12-21 (run #10).
 - The workflow extracts `MUSA_ADAMU_DATA_ANDROID_PROJECT_V6_1_ICON_FIXED.zip`, packages its web assets into an Android WebView shell, builds a debug APK, and uploads it as an artifact.
 - The current app's wallet and airtime/data flows are a test simulation. A successful APK build does not make these real financial or telecom services.
+- Backend foundation CI run #13 passed syntax checks, HTTP/unit tests, and Docker image build on 2026-12-21.
+- Versioned migration runner now discovers and applies SQL migrations in order; migration `002_auth_catalog_audit.sql` adds OTP challenge storage, provider catalogue, and append-only order status audit tables. Database migrations still require execution against a real PostgreSQL instance before claiming database integration is verified.
 
 ## Production transition — gated stages
 

@@ -58,3 +58,34 @@ test('malformed JSON is rejected', async (t) => {
     assert.equal(response.status, 400);
   });
 });
+
+test('browser requests are rejected unless their origin is allow-listed', async (t) => {
+  await withServer(t, createApp({ corsOrigins: ['https://musa.example'] }), async (base) => {
+    const allowed = await fetch(`${base}/api/v1/catalog/networks`, {
+      headers: { origin: 'https://musa.example' }
+    });
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://musa.example');
+
+    const denied = await fetch(`${base}/api/v1/catalog/networks`, {
+      headers: { origin: 'https://attacker.example' }
+    });
+    assert.equal(denied.status, 403);
+    assert.equal((await denied.json()).error.code, 'ORIGIN_NOT_ALLOWED');
+  });
+});
+
+test('allowed CORS preflight is answered without reaching an API route', async (t) => {
+  await withServer(t, createApp({ corsOrigins: ['https://musa.example'] }), async (base) => {
+    const response = await fetch(`${base}/api/v1/orders`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://musa.example',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,idempotency-key'
+      }
+    });
+    assert.equal(response.status, 204);
+    assert.equal(response.headers.get('access-control-allow-origin'), 'https://musa.example');
+  });
+});

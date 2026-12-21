@@ -6,6 +6,10 @@ const { Pool } = pg;
 const port = Number(process.env.PORT || 8080);
 const host = process.env.HOST || '0.0.0.0';
 const databaseUrl = process.env.DATABASE_URL;
+const corsOrigins = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be a valid TCP port');
@@ -25,7 +29,7 @@ if (databaseUrl) {
   });
 }
 
-const app = createApp({ pool });
+const app = createApp({ pool, corsOrigins });
 const server = createServer(app);
 
 server.listen(port, host, () => {
