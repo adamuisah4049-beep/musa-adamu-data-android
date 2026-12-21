@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: musa_data
+      POSTGRES_USER: musa
+      POSTGRES_PASSWORD: musa_local_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - musa_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U musa -d musa_data"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_URL: postgres://musa:musa_local_only@db:5432/musa_data
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  musa_pgdata:
