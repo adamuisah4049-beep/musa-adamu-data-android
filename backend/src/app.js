@@ -34,6 +34,13 @@ export function createApp({ pool = null, corsOrigins = [] } = {}) {
     return next();
   });
 
+  // API responses may contain account or order information once those routes
+  // are enabled. Prevent browsers and shared proxies from caching them.
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   app.use(express.json({ limit: '16kb', strict: true }));
 
   const apiLimiter = rateLimit({
@@ -97,6 +104,14 @@ export function createApp({ pool = null, corsOrigins = [] } = {}) {
         code: 'ORDERING_NOT_ENABLED',
         message: 'Ba a kunna sayen data ko airtime na gaske ba tukuna.'
       }
+    });
+  });
+
+  // Keep API errors predictable for Android clients; never expose Express'
+  // default HTML error page or internal route details.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({
+      error: { code: 'NOT_FOUND', message: 'Ba a samu wannan hanyar API ba.' }
     });
   });
 
