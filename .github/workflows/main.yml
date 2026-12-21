@@ -45,20 +45,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/assets
-          mkdir -p app/src/main/java/com/musa/adamu/data
+          mkdir -p app/src/main/assets/www
+          mkdir -p app/src/main/java/com/musaadamudata/app
           mkdir -p app/src/main/res/drawable-nodpi
 
-          find "$PROJECT_DIR" -maxdepth 1 -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.png' \) -exec cp {} app/src/main/assets/ \;
+          # Support both packages that contain a www/ folder and the flat V6 web package.
+          if [ -f "$PROJECT_DIR/www/index.html" ]; then
+            cp -R "$PROJECT_DIR/www/." app/src/main/assets/www/
+          else
+            find "$PROJECT_DIR" -maxdepth 1 -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.png' \) -exec cp {} app/src/main/assets/www/ \;
+          fi
 
-          if [ ! -f app/src/main/assets/index.html ]; then
-            echo "ERROR: index.html was not copied into Android assets."
+          if [ ! -f app/src/main/assets/www/index.html ]; then
+            echo "ERROR: index.html was not copied into app/src/main/assets/www/."
+            echo "Project directory: $PROJECT_DIR"
+            find "$PROJECT_DIR" -maxdepth 3 -type f | sort | head -100
             exit 1
           fi
 
           APP_ICON_LINE=""
-          if [ -f app/src/main/assets/icon-192.png ]; then
-            cp app/src/main/assets/icon-192.png app/src/main/res/drawable-nodpi/ic_launcher.png
+          if [ -f app/src/main/assets/www/icon-192.png ]; then
+            cp app/src/main/assets/www/icon-192.png app/src/main/res/drawable-nodpi/ic_launcher.png
             APP_ICON_LINE='android:icon="@drawable/ic_launcher"'
             echo "Launcher icon configured from icon-192.png."
           else
@@ -98,11 +105,11 @@ jobs:
           }
 
           android {
-              namespace 'com.musa.adamu.data'
+              namespace 'com.musaadamudata.app'
               compileSdk 35
 
               defaultConfig {
-                  applicationId 'com.musa.adamu.data'
+                  applicationId 'com.musaadamudata.app'
                   minSdk 23
                   targetSdk 35
                   versionCode 1
@@ -131,43 +138,63 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/com/musa/adamu/data/MainActivity.java <<'EOF'
-          package com.musa.adamu.data;
+          cat > app/src/main/java/com/musaadamudata/app/MainActivity.java <<'EOF'
+          package com.musaadamudata.app;
 
           import android.app.Activity;
           import android.os.Bundle;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.webkit.WebSettings;
           import android.graphics.Color;
 
           public class MainActivity extends Activity {
-              private WebView web;
+              private WebView webView;
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().setStatusBarColor(Color.rgb(7, 91, 52));
                   getWindow().setNavigationBarColor(Color.rgb(7, 91, 52));
-                  web = new WebView(this);
-                  WebSettings settings = web.getSettings();
+
+                  webView = new WebView(this);
+                  WebSettings settings = webView.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
                   settings.setAllowFileAccess(true);
-                  web.setWebViewClient(new WebViewClient());
-                  setContentView(web);
-                  web.loadUrl("file:///android_asset/index.html");
+                  settings.setAllowContentAccess(true);
+                  settings.setJavaScriptCanOpenWindowsAutomatically(false);
+                  settings.setSupportMultipleWindows(false);
+                  webView.setBackgroundColor(Color.rgb(245, 250, 246));
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient());
+                  setContentView(webView);
+                  webView.loadUrl("file:///android_asset/www/index.html");
               }
 
               @Override
               public void onBackPressed() {
-                  if (web != null && web.canGoBack()) {
-                      web.goBack();
-                  } else {
-                      super.onBackPressed();
+                  if (webView != null && webView.canGoBack()) webView.goBack();
+                  else super.onBackPressed();
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      webView.destroy();
+                      webView = null;
                   }
+                  super.onDestroy();
               }
           }
           EOF
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build APK
         run: gradle --no-daemon assembleDebug
