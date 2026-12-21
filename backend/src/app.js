@@ -54,6 +54,28 @@ export function createApp({ pool = null, corsOrigins = [], trustProxy = false } 
   });
   app.use('/api', apiLimiter);
 
+  // OTP routes get stricter IP-based limits before any provider is enabled.
+  // Do not key by raw phone number: that would expose personal data in limiter
+  // storage and can create account-enumeration side channels.
+  const otpRequestLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 5,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: { code: 'OTP_REQUEST_RATE_LIMITED', message: 'An yi buƙatun OTP da yawa. A jira kafin a sake gwadawa.' }
+    }
+  });
+  const otpVerifyLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      error: { code: 'OTP_VERIFY_RATE_LIMITED', message: 'An yi yunƙurin tabbatarwa da yawa. A jira kafin a sake gwadawa.' }
+    }
+  });
+
   app.get('/api/v1/health/live', (_req, res) => {
     res.status(200).json({ status: 'ok', service: 'musa-adamu-data-api' });
   });
@@ -101,7 +123,7 @@ export function createApp({ pool = null, corsOrigins = [], trustProxy = false } 
     });
   });
 
-  app.post('/api/v1/auth/otp/request', (_req, res) => {
+  app.post('/api/v1/auth/otp/request', otpRequestLimiter, (_req, res) => {
     res.status(503).json({
       error: {
         code: 'AUTH_PROVIDER_NOT_CONFIGURED',
@@ -110,7 +132,7 @@ export function createApp({ pool = null, corsOrigins = [], trustProxy = false } 
     });
   });
 
-  app.post('/api/v1/auth/otp/verify', (_req, res) => {
+  app.post('/api/v1/auth/otp/verify', otpVerifyLimiter, (_req, res) => {
     res.status(503).json({
       error: {
         code: 'AUTH_PROVIDER_NOT_CONFIGURED',
