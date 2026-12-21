@@ -6,7 +6,8 @@ Wannan shi ne backend foundation da za a iya tayarwa a local development. Yana a
 - `GET /api/v1/health/live` — tabbatar da server yana aiki.
 - `GET /api/v1/health/ready` — duba haɗin database.
 - `GET /api/v1/catalog/networks` — MTN, Airtel, Glo da 9mobile.
-- Ya ƙi kunna OTP da oda na gaske har sai an haɗa providers da tsaro.
+- An ƙi kunna OTP da oda na gaske har sai an haɗa providers da tsaro.
+- Browser origins ana yarda da su ne kawai idan an saka su a `CORS_ORIGIN`; Android requests marasa Origin header suna iya ci gaba.
 
 ## Gwaji ta Docker (daga babban folder na repository)
 1. Fara PostgreSQL: `docker compose -f backend/compose.yaml up -d db`.
@@ -22,9 +23,14 @@ Wannan shi ne backend foundation da za a iya tayarwa a local development. Yana a
 3. Gudanar da `npm install`, sannan `npm run migrate`.
 4. Fara API da `npm start`.
 
+## CORS
+Saita `CORS_ORIGIN` a matsayin jerin browser origins da aka amince da su, a raba su da waƙafi, misali `https://app.example,https://admin.example`. Kada a saka `*` ko origins da ba a tantance ba. Bar shi babu komai idan babu browser client da aka tanada tukuna.
+
 ## Muhimmin tsaro
 - Password na Compose na local development ne kawai; kada a yi amfani da shi a deployment.
 - Kada a buɗe database ga intanet kai tsaye.
 - Kada a saka API key ko OTP secret a APK, source code ko GitHub.
+- Migration runner yana amfani da version table da PostgreSQL advisory lock domin guje wa sake aiwatar da migration ɗaya sau biyu.
+- Rate limiting na yanzu yana cikin memory na process guda; production mai instance da yawa zai buƙaci shared rate-limit store.
 - Wannan backend bai karɓi kuɗi ko aika airtime/data ba. OTP da oda suna dawowa da HTTP 503 da gangan.
 - Kada a yi deployment ga jama'a kafin HTTPS, secrets manager, auth provider, provider adapter, monitoring, backups da legal/compliance review.
