@@ -5,6 +5,10 @@ on:
   push:
     branches:
       - main
+      - fix/android-webview-assets-and-build
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build:
@@ -46,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p app/src/main/assets/www
-          mkdir -p app/src/main/java/com/musaadamudata/app
+          mkdir -p app/src/main/java/com/musa/adamu/data
           mkdir -p app/src/main/res/drawable-nodpi
 
           # Support both packages that contain a www/ folder and the flat V6 web package.
@@ -105,11 +109,11 @@ jobs:
           }
 
           android {
-              namespace 'com.musaadamudata.app'
+              namespace 'com.musa.adamu.data'
               compileSdk 35
 
               defaultConfig {
-                  applicationId 'com.musaadamudata.app'
+                  applicationId 'com.musa.adamu.data'
                   minSdk 23
                   targetSdk 35
                   versionCode 1
@@ -138,8 +142,8 @@ jobs:
           </manifest>
           EOF
 
-          cat > app/src/main/java/com/musaadamudata/app/MainActivity.java <<'EOF'
-          package com.musaadamudata.app;
+          cat > app/src/main/java/com/musa/adamu/data/MainActivity.java <<'EOF'
+          package com.musa.adamu.data;
 
           import android.app.Activity;
           import android.os.Bundle;
