@@ -10,7 +10,7 @@ export function requireSession({ pool } = {}) {
   }
 
   return async function sessionMiddleware(req, res, next) {
-    const authorization = req.get('authorization') || '';
+    const authorization = (typeof req.get === 'function' ? req.get('authorization') : req.headers?.authorization) || '';
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization);
 
     if (!match) {
