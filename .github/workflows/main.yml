@@ -38,6 +38,31 @@ jobs:
           fi
           echo "PROJECT_DIR=$(dirname "$INDEX_FILE")" >> "$GITHUB_ENV"
 
+      - name: Record source package inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build-audit
+          find "$PROJECT_DIR" -type f -printf '%P\n' | sort > build-audit/source-files.txt
+          find "$PROJECT_DIR" -type f -print0 | sort -z | xargs -0 sha256sum > build-audit/source-sha256.txt
+          {
+            echo "# MUSA ADAMU DATA source package inventory"
+            echo
+            echo "Project directory: $PROJECT_DIR"
+            echo "File count: $(find "$PROJECT_DIR" -type f | wc -l)"
+            echo
+            echo "## Files"
+            cat build-audit/source-files.txt
+          } > build-audit/README.txt
+
+      - name: Upload source audit inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUSA-ADAMU-DATA-SOURCE-AUDIT
+          path: build-audit/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Validate extracted web app
         shell: bash
         run: bash scripts/validate-project.sh "$PROJECT_DIR"
