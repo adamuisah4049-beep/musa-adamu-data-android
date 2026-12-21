@@ -3,6 +3,7 @@ name: MUSA DATA Backend Checks
 on:
   push:
     branches:
+      - main
       - backend-runtime-foundation
       - backend-deployment-hardening
   pull_request:
