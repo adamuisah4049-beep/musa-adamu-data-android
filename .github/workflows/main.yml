@@ -47,12 +47,22 @@ jobs:
           set -euo pipefail
           mkdir -p app/src/main/assets
           mkdir -p app/src/main/java/com/musa/adamu/data
+          mkdir -p app/src/main/res/drawable-nodpi
 
           find "$PROJECT_DIR" -maxdepth 1 -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' -o -name '*.svg' -o -name '*.png' \) -exec cp {} app/src/main/assets/ \;
 
           if [ ! -f app/src/main/assets/index.html ]; then
             echo "ERROR: index.html was not copied into Android assets."
             exit 1
+          fi
+
+          APP_ICON_LINE=""
+          if [ -f app/src/main/assets/icon-192.png ]; then
+            cp app/src/main/assets/icon-192.png app/src/main/res/drawable-nodpi/ic_launcher.png
+            APP_ICON_LINE='android:icon="@drawable/ic_launcher"'
+            echo "Launcher icon configured from icon-192.png."
+          else
+            echo "WARNING: icon-192.png not found; Android default launcher icon will be used."
           fi
 
           cat > settings.gradle <<'EOF'
@@ -107,6 +117,7 @@ jobs:
               <application
                   android:theme="@android:style/Theme.Material.Light.NoActionBar"
                   android:label="MUSA ADAMU DATA"
+                  $APP_ICON_LINE
                   android:usesCleartextTraffic="false">
                   <activity
                       android:name=".MainActivity"
@@ -128,12 +139,16 @@ jobs:
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.webkit.WebSettings;
+          import android.graphics.Color;
 
           public class MainActivity extends Activity {
+              private WebView web;
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  WebView web = new WebView(this);
+                  getWindow().setStatusBarColor(Color.rgb(7, 91, 52));
+                  getWindow().setNavigationBarColor(Color.rgb(7, 91, 52));
+                  web = new WebView(this);
                   WebSettings settings = web.getSettings();
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
@@ -141,6 +156,15 @@ jobs:
                   web.setWebViewClient(new WebViewClient());
                   setContentView(web);
                   web.loadUrl("file:///android_asset/index.html");
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (web != null && web.canGoBack()) {
+                      web.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
               }
           }
           EOF
