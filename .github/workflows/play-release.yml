@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Extract Android project
         shell: bash
@@ -44,18 +44,18 @@ jobs:
           grep "com.android.application" build.gradle
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
 
@@ -106,13 +106,15 @@ jobs:
             echo "Signing completed and verified."
           else
             echo "::warning::Upload-key secrets are incomplete; this artifact is NOT ready for Google Play upload."
+            echo "### Signing required" >> "$GITHUB_STEP_SUMMARY"
+            echo "The AAB was built but remains unsigned. Add all four protected upload-key secrets before uploading to Google Play." >> "$GITHUB_STEP_SUMMARY"
             echo "artifact_path=$AAB" >> "$GITHUB_OUTPUT"
             echo "artifact_name=MUSA-ADAMU-DATA-6.2-UNSIGNED-AAB-ACTION-REQUIRED" >> "$GITHUB_OUTPUT"
           fi
           rm -f "$RUNNER_TEMP/musa-data-upload-key.jks"
 
       - name: Upload Play Store bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.sign_bundle.outputs.artifact_name }}
           path: ${{ steps.sign_bundle.outputs.artifact_path }}
