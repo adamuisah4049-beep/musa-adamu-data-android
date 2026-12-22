@@ -67,7 +67,7 @@ test('wallet ledger derives balances and rejects unbalanced or edited entries', 
   const suffix = randomUUID().replaceAll('-', '');
   try {
     await client.query('BEGIN');
-    const phone = `+234${String(Date.now()).slice(-10)}`;
+    const phone = `+2348${suffix.slice(0, 9)}`;
     const user = await client.query(
       "INSERT INTO users (phone_e164, status, phone_verified_at) VALUES ($1, 'active', NOW()) RETURNING id",
       [phone]
@@ -107,13 +107,17 @@ test('wallet ledger derives balances and rejects unbalanced or edited entries', 
     await client.query('ROLLBACK');
 
     await client.query('BEGIN');
+    const badClearing = await client.query(
+      "INSERT INTO ledger_accounts (account_code, account_type) VALUES ($1, 'provider_clearing') RETURNING id",
+      [`bad-clearing-${suffix}`]
+    );
     const badTransaction = await client.query(
       "INSERT INTO ledger_transactions (public_reference, idempotency_key, transaction_type, amount_minor) VALUES ($1, $2, 'deposit', 5000) RETURNING id",
       [`MAD-BAD-${suffix}`, `idem-bad-${suffix}`]
     );
     await client.query(
       "INSERT INTO ledger_entries (transaction_id, account_id, side, amount_minor) VALUES ($1, $2, 'debit', 5000), ($1, $2, 'credit', 4999)",
-      [badTransaction.rows[0].id, clearing.rows[0].id]
+      [badTransaction.rows[0].id, badClearing.rows[0].id]
     );
     await client.query(
       "UPDATE ledger_transactions SET status = 'posted', posted_at = NOW() WHERE id = $1",
