@@ -86,26 +86,35 @@ jobs:
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          AAB="MUSA-ADAMU-DATA-6.2-unsigned.aab"
           if [[ -n "${ANDROID_UPLOAD_KEYSTORE_BASE64}" && -n "${ANDROID_UPLOAD_KEYSTORE_PASSWORD}" && -n "${ANDROID_UPLOAD_KEY_ALIAS}" && -n "${ANDROID_UPLOAD_KEY_PASSWORD}" ]]; then
+            umask 077
             KEYSTORE="$RUNNER_TEMP/musa-data-upload-key.jks"
             printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            test -s "$KEYSTORE"
+            keytool -list -keystore "$KEYSTORE" \
+              -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+              -alias "$ANDROID_UPLOAD_KEY_ALIAS" >/dev/null
             jarsigner -keystore "$KEYSTORE" \
               -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
               -keypass:env ANDROID_UPLOAD_KEY_PASSWORD \
-              MUSA-ADAMU-DATA-6.2-unsigned.aab "$ANDROID_UPLOAD_KEY_ALIAS"
-            jarsigner -verify MUSA-ADAMU-DATA-6.2-unsigned.aab
-            mv MUSA-ADAMU-DATA-6.2-unsigned.aab MUSA-ADAMU-DATA-6.2-signed.aab
+              "$AAB" "$ANDROID_UPLOAD_KEY_ALIAS"
+            jarsigner -verify "$AAB"
+            mv "$AAB" MUSA-ADAMU-DATA-6.2-signed.aab
             echo "artifact_path=MUSA-ADAMU-DATA-6.2-signed.aab" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=MUSA-ADAMU-DATA-6.2-SIGNED-AAB" >> "$GITHUB_OUTPUT"
             echo "Signing completed and verified."
           else
-            echo "Upload-key secrets are not configured; preserving the unsigned AAB."
-            echo "artifact_path=MUSA-ADAMU-DATA-6.2-unsigned.aab" >> "$GITHUB_OUTPUT"
+            echo "::warning::Upload-key secrets are incomplete; this artifact is NOT ready for Google Play upload."
+            echo "artifact_path=$AAB" >> "$GITHUB_OUTPUT"
+            echo "artifact_name=MUSA-ADAMU-DATA-6.2-UNSIGNED-AAB-ACTION-REQUIRED" >> "$GITHUB_OUTPUT"
           fi
+          rm -f "$RUNNER_TEMP/musa-data-upload-key.jks"
 
       - name: Upload Play Store bundle
         uses: actions/upload-artifact@v4
         with:
-          name: MUSA-ADAMU-DATA-PLAY-STORE-AAB
+          name: ${{ steps.sign_bundle.outputs.artifact_name }}
           path: ${{ steps.sign_bundle.outputs.artifact_path }}
           if-no-files-found: error
           retention-days: 30
