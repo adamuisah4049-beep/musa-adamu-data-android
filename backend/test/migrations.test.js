@@ -40,16 +40,16 @@ test('database migrations create expected schema and are recorded in order', {
       tables.rows.map((row) => row.table_name).sort(),
       [
         'audit_events',
+        'ledger_accounts',
+        'ledger_entries',
+        'ledger_transactions',
         'order_status_events',
         'orders',
         'otp_challenges',
         'provider_events',
         'service_catalog',
         'sessions',
-        'users',
-        'ledger_accounts',
-        'ledger_entries',
-        'ledger_transactions'
+        'users'
       ]
     );
   } finally {
