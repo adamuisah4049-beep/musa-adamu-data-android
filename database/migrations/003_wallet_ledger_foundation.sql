@@ -127,12 +127,12 @@ FOR EACH ROW EXECUTE FUNCTION assert_ledger_transaction_balanced();
 -- Ledger entries are append-only. Corrections must use a separate reversal
 -- transaction; never rewrite historical accounting evidence.
 CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION 'Ledger entries are append-only; post a reversal instead'
         USING ERRCODE = '55000';
 END;
-$;
+$$;
 
 CREATE TRIGGER ledger_entries_append_only
 BEFORE UPDATE OR DELETE ON ledger_entries
