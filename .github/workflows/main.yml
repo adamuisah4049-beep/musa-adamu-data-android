@@ -16,7 +16,53 @@ permissions:
   contents: read
 
 jobs:
+  backend-integration:
+    name: Backend and PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: musa_test
+          POSTGRES_PASSWORD: musa_test_only
+          POSTGRES_DB: musa_data_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U musa_test -d musa_data_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package.json
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check backend syntax
+        run: npm run check
+      - name: Apply migrations twice
+        env:
+          DATABASE_URL: postgres://musa_test:musa_test_only@localhost:5432/musa_data_test
+          DB_SSL: 'false'
+        run: |
+          npm run migrate
+          npm run migrate
+      - name: Run unit, HTTP, authentication and wallet ledger tests
+        env:
+          TEST_DATABASE_URL: postgres://musa_test:musa_test_only@localhost:5432/musa_data_test
+        run: npm test
+
   build:
+    needs: backend-integration
     runs-on: ubuntu-latest
     steps:
       - name: Download project
