@@ -124,6 +124,20 @@ AFTER INSERT OR UPDATE OF status ON ledger_transactions
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION assert_ledger_transaction_balanced();
 
+-- Ledger entries are append-only. Corrections must use a separate reversal
+-- transaction; never rewrite historical accounting evidence.
+CREATE FUNCTION prevent_ledger_entry_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+    RAISE EXCEPTION 'Ledger entries are append-only; post a reversal instead'
+        USING ERRCODE = '55000';
+END;
+$;
+
+CREATE TRIGGER ledger_entries_append_only
+BEFORE UPDATE OR DELETE ON ledger_entries
+FOR EACH ROW EXECUTE FUNCTION prevent_ledger_entry_mutation();
+
 -- Read-only balance view. A frozen wallet is still visible but cannot be used
 -- by transaction services; permissions are enforced in the backend.
 CREATE VIEW wallet_account_balances AS
