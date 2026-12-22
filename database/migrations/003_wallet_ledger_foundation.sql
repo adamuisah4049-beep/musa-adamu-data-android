@@ -74,6 +74,9 @@ DECLARE
     credit_total NUMERIC(24,0);
     entry_count BIGINT;
     currency_count BIGINT;
+    tx_amount BIGINT;
+    tx_currency CHAR(3);
+    currencies_match BOOLEAN;
 BEGIN
     IF TG_TABLE_NAME = 'ledger_transactions' THEN
         IF TG_OP = 'DELETE' THEN
@@ -97,16 +100,27 @@ BEGIN
         RETURN NULL;
     END IF;
 
+    SELECT amount_minor, currency
+      INTO tx_amount, tx_currency
+      FROM ledger_transactions
+     WHERE id = target_id;
+
     SELECT
         COUNT(*),
-        COALESCE(SUM(amount_minor) FILTER (WHERE side = 'debit'), 0),
-        COALESCE(SUM(amount_minor) FILTER (WHERE side = 'credit'), 0),
-        COUNT(DISTINCT currency)
-      INTO entry_count, debit_total, credit_total, currency_count
-      FROM ledger_entries
-     WHERE transaction_id = target_id;
+        COALESCE(SUM(e.amount_minor) FILTER (WHERE e.side = 'debit'), 0),
+        COALESCE(SUM(e.amount_minor) FILTER (WHERE e.side = 'credit'), 0),
+        COUNT(DISTINCT e.currency),
+        COALESCE(BOOL_AND(e.currency = tx_currency AND a.currency = tx_currency), FALSE)
+      INTO entry_count, debit_total, credit_total, currency_count, currencies_match
+      FROM ledger_entries e
+      JOIN ledger_accounts a ON a.id = e.account_id
+     WHERE e.transaction_id = target_id;
 
-    IF entry_count < 2 OR debit_total <> credit_total OR currency_count <> 1 THEN
+    IF entry_count < 2
+       OR debit_total <> credit_total
+       OR debit_total <> tx_amount
+       OR currency_count <> 1
+       OR NOT currencies_match THEN
         RAISE EXCEPTION 'Posted ledger transaction % is not balanced', target_id
             USING ERRCODE = '23514';
     END IF;
