@@ -128,6 +128,29 @@ test('wallet ledger derives balances and rejects unbalanced or edited entries', 
       (error) => error.code === '23514'
     );
     await client.query('ROLLBACK');
+
+    await client.query('BEGIN');
+    const amountClearing = await client.query(
+      "INSERT INTO ledger_accounts (account_code, account_type) VALUES ($1, 'provider_clearing') RETURNING id",
+      [`amount-clearing-${suffix}`]
+    );
+    const wrongAmountTransaction = await client.query(
+      "INSERT INTO ledger_transactions (public_reference, idempotency_key, transaction_type, amount_minor) VALUES ($1, $2, 'deposit', 5000) RETURNING id",
+      [`MAD-AMOUNT-${suffix}`, `idem-amount-${suffix}`]
+    );
+    await client.query(
+      "INSERT INTO ledger_entries (transaction_id, account_id, side, amount_minor) VALUES ($1, $2, 'debit', 6000), ($1, $2, 'credit', 6000)",
+      [wrongAmountTransaction.rows[0].id, amountClearing.rows[0].id]
+    );
+    await client.query(
+      "UPDATE ledger_transactions SET status = 'posted', posted_at = NOW() WHERE id = $1",
+      [wrongAmountTransaction.rows[0].id]
+    );
+    await assert.rejects(
+      client.query('SET CONSTRAINTS ALL IMMEDIATE'),
+      (error) => error.code === '23514'
+    );
+    await client.query('ROLLBACK');
   } finally {
     client.release();
     await pool.end();
