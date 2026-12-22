@@ -75,9 +75,18 @@ DECLARE
     entry_count BIGINT;
     currency_count BIGINT;
 BEGIN
-    target_id := COALESCE(NEW.transaction_id, OLD.transaction_id);
     IF TG_TABLE_NAME = 'ledger_transactions' THEN
-        target_id := COALESCE(NEW.id, OLD.id);
+        IF TG_OP = 'DELETE' THEN
+            target_id := OLD.id;
+        ELSE
+            target_id := NEW.id;
+        END IF;
+    ELSE
+        IF TG_OP = 'DELETE' THEN
+            target_id := OLD.transaction_id;
+        ELSE
+            target_id := NEW.transaction_id;
+        END IF;
     END IF;
 
     SELECT status INTO tx_status
@@ -127,7 +136,7 @@ SELECT
         CASE WHEN e.side = 'credit' THEN e.amount_minor
              WHEN e.side = 'debit' THEN -e.amount_minor
              ELSE 0 END
-    ), 0)::BIGINT AS balance_minor
+    ) FILTER (WHERE t.status = 'posted'), 0)::BIGINT AS balance_minor
 FROM ledger_accounts a
 LEFT JOIN ledger_entries e ON e.account_id = a.id
 LEFT JOIN ledger_transactions t
