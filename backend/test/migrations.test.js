@@ -14,7 +14,7 @@ test('database migrations create expected schema and are recorded in order', {
     );
     assert.deepEqual(
       migrations.rows.map((row) => row.version),
-      ['001_initial_schema', '002_auth_catalog_audit']
+      ['001_initial_schema', '002_auth_catalog_audit', '003_wallet_ledger_foundation']
     );
 
     const tables = await pool.query(`
@@ -30,7 +30,10 @@ test('database migrations create expected schema and are recorded in order', {
       'audit_events',
       'otp_challenges',
       'service_catalog',
-      'order_status_events'
+      'order_status_events',
+      'ledger_accounts',
+      'ledger_transactions',
+      'ledger_entries'
     ]]);
 
     assert.deepEqual(
@@ -43,7 +46,10 @@ test('database migrations create expected schema and are recorded in order', {
         'provider_events',
         'service_catalog',
         'sessions',
-        'users'
+        'users',
+        'ledger_accounts',
+        'ledger_entries',
+        'ledger_transactions'
       ]
     );
   } finally {
