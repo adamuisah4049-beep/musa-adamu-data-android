@@ -76,10 +76,36 @@ jobs:
           sha256sum "$AAB"
           cp "$AAB" MUSA-ADAMU-DATA-6.2-unsigned.aab
 
+      - name: Sign AAB when upload key is configured
+        id: sign_bundle
+        shell: bash
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${ANDROID_UPLOAD_KEYSTORE_BASE64}" && -n "${ANDROID_UPLOAD_KEYSTORE_PASSWORD}" && -n "${ANDROID_UPLOAD_KEY_ALIAS}" && -n "${ANDROID_UPLOAD_KEY_PASSWORD}" ]]; then
+            KEYSTORE="$RUNNER_TEMP/musa-data-upload-key.jks"
+            printf '%s' "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+            jarsigner -keystore "$KEYSTORE" \
+              -storepass:env ANDROID_UPLOAD_KEYSTORE_PASSWORD \
+              -keypass:env ANDROID_UPLOAD_KEY_PASSWORD \
+              MUSA-ADAMU-DATA-6.2-unsigned.aab "$ANDROID_UPLOAD_KEY_ALIAS"
+            jarsigner -verify MUSA-ADAMU-DATA-6.2-unsigned.aab
+            mv MUSA-ADAMU-DATA-6.2-unsigned.aab MUSA-ADAMU-DATA-6.2-signed.aab
+            echo "artifact_path=MUSA-ADAMU-DATA-6.2-signed.aab" >> "$GITHUB_OUTPUT"
+            echo "Signing completed and verified."
+          else
+            echo "Upload-key secrets are not configured; preserving the unsigned AAB."
+            echo "artifact_path=MUSA-ADAMU-DATA-6.2-unsigned.aab" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload Play Store bundle
         uses: actions/upload-artifact@v4
         with:
           name: MUSA-ADAMU-DATA-PLAY-STORE-AAB
-          path: MUSA-ADAMU-DATA-6.2-unsigned.aab
+          path: ${{ steps.sign_bundle.outputs.artifact_path }}
           if-no-files-found: error
           retention-days: 30
