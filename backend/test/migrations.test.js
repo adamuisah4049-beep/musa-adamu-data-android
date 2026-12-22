@@ -67,7 +67,7 @@ test('wallet ledger derives balances and rejects unbalanced or edited entries', 
   const suffix = randomUUID().replaceAll('-', '');
   try {
     await client.query('BEGIN');
-    const phone = `+2348${suffix.slice(0, 9)}`;
+    const phone = `+2348${String(Date.now()).slice(-9)}`;
     const user = await client.query(
       "INSERT INTO users (phone_e164, status, phone_verified_at) VALUES ($1, 'active', NOW()) RETURNING id",
       [phone]
