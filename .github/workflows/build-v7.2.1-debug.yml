@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'MUSA_ADAMU_DATA_ANDROID_PROJECT_V6_1_ICON_FIXED.zip'
       - '.github/workflows/build-v7.2.1-debug.yml'
 
 permissions:
   contents: read
+  actions: read
 
 env:
   JAVA_VERSION: '17'
@@ -21,17 +21,22 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Extract Android Studio project
+      - name: Download retained Android source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MUSA-ADAMU-DATA-EXTRACTED-SOURCE
+          repository: ${{ github.repository }}
+          run-id: 52376639051
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: project
+
+      - name: Validate extracted Android Studio project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="MUSA_ADAMU_DATA_ANDROID_PROJECT_V6_1_ICON_FIXED.zip"
-          test -f "$ZIP_FILE" || { echo "ERROR: Required Android project ZIP is missing: $ZIP_FILE" >&2; exit 1; }
-          mkdir -p project
-          unzip -q "$ZIP_FILE" -d project
-          test -f "$ANDROID_PROJECT_DIR/settings.gradle" || { echo "ERROR: Extracted Android project is incomplete (settings.gradle missing)." >&2; exit 1; }
+          test -f "$ANDROID_PROJECT_DIR/settings.gradle" || { echo "ERROR: Android project source artifact did not contain settings.gradle." >&2; find project -maxdepth 4 -type f | head -80; exit 1; }
           test -f "$ANDROID_PROJECT_DIR/app/src/main/assets/www/index.html" || { echo "ERROR: Web app index.html is missing from Android assets." >&2; exit 1; }
-          echo "Android project extracted to $ANDROID_PROJECT_DIR"
+          echo "Android project source restored to $ANDROID_PROJECT_DIR"
 
       - name: Set up Java
         uses: actions/setup-java@v5
